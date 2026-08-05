@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>夏休みの宿題タスク管理</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #121212;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      padding: 20px 16px 40px;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: bold;
+      color: #1DB954;
+      margin-bottom: 6px;
+    }
+    .progress-bar-container {
+      background: #282828;
+      border-radius: 12px;
+      height: 12px;
+      width: 100%;
+      overflow: hidden;
+      margin-top: 12px;
+    }
+    .progress-bar {
+      background: #1DB954;
+      height: 100%;
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+    .progress-text {
+      font-size: 13px;
+      color: #b3b3b3;
+      margin-top: 6px;
+      text-align: right;
+    }
+    .subject-group {
+      margin-bottom: 24px;
+    }
+    .subject-title {
+      font-size: 16px;
+      font-weight: bold;
+      color: #ffffff;
+      border-left: 4px solid #1DB954;
+      padding-left: 8px;
+      margin-bottom: 10px;
+    }
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    /* タスクカード（ボタン全体） */
+    .task-btn {
+      width: 100%;
+      background-color: #1e1e1e;
+      border: 1px solid #333333;
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s ease;
+      user-select: none;
+    }
+    .task-btn:active {
+      transform: scale(0.98);
+      background-color: #282828;
+    }
+    /* タスクカード内の文字要素はタップ判定を無効化し、ボタン本体のみでイベントを受け取る */
+    .task-btn * {
+      pointer-events: none;
+    }
+
+    /* タスク情報 */
+    .task-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+      padding-right: 12px;
+    }
+    .task-name {
+      font-size: 15px;
+      font-weight: 600;
+      color: #ffffff;
+      line-height: 1.4;
+    }
+    .task-date {
+      font-size: 12px;
+      color: #ff5555;
+      font-weight: 500;
+    }
+
+    /* チェックアイコン */
+    .check-box {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid #555555;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+    .check-box::after {
+      content: "✓";
+      color: #121212;
+      font-size: 14px;
+      font-weight: bold;
+      display: none;
+    }
+
+    /* 完了状態のスタイル */
+    .task-btn.completed {
+      background-color: #162419;
+      border-color: #1DB954;
+      opacity: 0.7;
+    }
+    .task-btn.completed .task-name {
+      text-decoration: line-through;
+      color: #b3b3b3;
+    }
+    .task-btn.completed .task-date {
+      color: #888888;
+    }
+    .task-btn.completed .check-box {
+      background-color: #1DB954;
+      border-color: #1DB954;
+    }
+    .task-btn.completed .check-box::after {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>📝 夏休みの宿題タスク管理</h1>
+    <div class="progress-bar-container">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+    <div class="progress-text" id="progressText">0 / 0 完了 (0%)</div>
+  </header>
+
+  <main id="app"></main>
+
+  <script>
+    // プリント記載の全宿題データ
+    const homeworkData = [
+      {
+        subject: "国語",
+        tasks: [
+          { id: "jp_1", name: "① サマースクール", date: "提出日: 8/6(木)" },
+          { id: "jp_2", name: "② 作文課題（新聞/人権/読書感想文/マンガ感想文から選択）", date: "提出日: 8/26(水)" },
+          { id: "jp_3", name: "③ 【任意】書道作品（臨書）", date: "提出日: 任意" }
+        ]
+      },
+      {
+        subject: "社会",
+        tasks: [
+          { id: "so_1", name: "パーフェクトサマー社会（地理2・歴史2）", date: "提出日: 8/27 宿題テストの日" }
+        ]
+      },
+      {
+        subject: "数学",
+        tasks: [
+          { id: "ma_1", name: "1 キホンの夏", date: "提出日: 8/26 宿題テストの日" },
+          { id: "ma_2", name: "2 チャレンジテスト（ロイロで問題送信 → 提出箱へ）", date: "提出日: 8/25 始業式" }
+        ]
+      },
+      {
+        subject: "理科",
+        tasks: [
+          { id: "sc_1", name: "① 夏の補充学習 1冊（増補版 P.1〜2「生物のからだと細胞」）", date: "提出日: 8/27 宿題テストの日" },
+          { id: "sc_2", name: "② 自由研究（タブレット/ロイロでレポート作成・提出）", date: "提出日: 8/6 全校登校日" }
+        ]
+      },
+      {
+        subject: "英語",
+        tasks: [
+          { id: "en_1", name: "サマースクール", date: "提出日: 8/26 宿題テストの日" }
+        ]
+      },
+      {
+        subject: "美術",
+        tasks: [
+          { id: "ar_1", name: "① ポスター制作（人権啓発 / 阪南市の山川海空気 / 環境啓発）", date: "提出日: 8/25 始業式" },
+          { id: "ar_2", name: "② タイル制作の下絵作成（『鳥』を描く / スケッチブックに貼る）", date: "提出日: 2学期最初の授業" },
+          { id: "ar_3", name: "③ 学級旗の作成（左側はファイルにとじる）", date: "提出日: 左:最初の授業 / 右:担任" }
+        ]
+      },
+      {
+        subject: "技術・家庭科",
+        tasks: [
+          { id: "th_1", name: "朝食作りをワークシート記入 ＆ 写真をロイロ提出箱へ", date: "提出日: 8/25 始業式" }
+        ]
+      },
+      {
+        subject: "音楽",
+        tasks: [
+          { id: "mu_1", name: "① 校歌を歌う（3番まで）", date: "提出日: 2学期はじめの授業でテスト" },
+          { id: "mu_2", name: "② リコーダー（器楽 P.19 カノン2）", date: "提出日: 2学期はじめの授業でテスト" },
+          { id: "mu_3", name: "③ プリント 1枚", date: "提出日: 8/25 始業式後の学活" }
+        ]
+      }
+    ];
+
+    // LocalStorageから完了状態を取得（初期値は空オブジェクト）
+    let completedState = JSON.parse(localStorage.getItem('summer_homework_state') || '{}');
+
+    // 画面の構築
+    function renderApp() {
+      const appContainer = document.getElementById('app');
+      appContainer.innerHTML = '';
+
+      let totalTasks = 0;
+      let completedCount = 0;
+
+      homeworkData.forEach(group => {
+        const groupEl = document.createElement('div');
+        groupEl.className = 'subject-group';
+
+        const titleEl = document.createElement('div');
+        titleEl.className = 'subject-title';
+        titleEl.innerText = group.subject;
+        groupEl.appendChild(titleEl);
+
+        const listEl = document.createElement('div');
+        listEl.className = 'task-list';
+
+        group.tasks.forEach(task => {
+          totalTasks++;
+          const isDone = !!completedState[task.id];
+          if (isDone) completedCount++;
+
+          const btn = document.createElement('button');
+          btn.className = `task-btn ${isDone ? 'completed' : ''}`;
+          btn.setAttribute('data-id', task.id);
+          
+          btn.innerHTML = `
+            <div class="task-info">
+              <span class="task-name">${task.name}</span>
+              <span class="task-date">${task.date}</span>
+            </div>
+            <div class="check-box"></div>
+          `;
+
+          // ボタン全体のクリックイベント
+          btn.onclick = () => toggleTask(task.id);
+          listEl.appendChild(btn);
+        });
+
+        groupEl.appendChild(listEl);
+        appContainer.appendChild(groupEl);
+      });
+
+      // 進捗バーの更新
+      const percent = totalTasks === 0 ? 0 : Math.round((completedCount / totalTasks) * 100);
+      document.getElementById('progressBar').style.width = percent + '%';
+      document.getElementById('progressText').innerText = `${completedCount} / ${totalTasks} 完了 (${percent}%)`;
+    }
+
+    // タスクの完了/未完了 切り替え処理
+    function toggleTask(taskId) {
+      if (completedState[taskId]) {
+        delete completedState[taskId];
+      } else {
+        completedState[taskId] = true;
+      }
+      // LocalStorageに最新状態を保存
+      localStorage.setItem('summer_homework_state', JSON.stringify(completedState));
+      renderApp();
+    }
+
+    // 初期表示
+    renderApp();
+  </script>
+</body>
+</html>
